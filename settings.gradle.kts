@@ -1,0 +1,1 @@
+rootProject.name = "electronic_building_mananger_2026"
