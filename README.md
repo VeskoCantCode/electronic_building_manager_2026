@@ -16,6 +16,7 @@ A Java and Hibernate ORM application for residential property management compani
 8. [Core Business Rules & Validation](#core-business-rules--validation)
 9. [CSV Payment Export & Exception Handling](#csv-payment-export--exception-handling)
 10. [Configuration & Building](#configuration--building)
+11. [Future Roadmap & Potential Enhancements](#future-roadmap--potential-enhancements)
 
 ---
 
@@ -86,8 +87,9 @@ MySQL Relational Database
 src/main/
 ├── java/org/informatics/
 │   ├── Main.java                                  # Application entry point (wires DAOs, services, UI)
-│   ├── ui/                                        # Interactive console menus & input helpers
+│   ├── ui/                                        # Interactive console menus, formatting & input helpers
 │   │   ├── ConsoleApplication.java
+│   │   ├── ConsoleFormatter.java
 │   │   ├── ConsoleInput.java
 │   │   ├── CompanyMenu.java
 │   │   ├── EmployeeMenu.java
@@ -124,6 +126,7 @@ src/main/
 │   │   ├── BuildingDto.java
 │   │   ├── ApartmentDto.java
 │   │   ├── ResidentDto.java
+│   │   ├── MonthlyFeeBreakdownDto.java
 │   │   ├── MonthlyPaymentDto.java
 │   │   ├── PaidFeeExportDto.java
 │   │   ├── EmployeeBuildingsReportDto.java
@@ -214,6 +217,7 @@ Services never expose JPA entities or Hibernate-managed lazy collections to call
 - **`BuildingApartmentsReportDto`**: Summary (`apartmentCount`) and list (`List<ApartmentDto>`) of apartments in a building.
 - **`BuildingResidentsReportDto`**: Summary (`residentCount`) and list (`List<ResidentDto>`) of residents in a building.
 - **`PaymentSummaryReportDto`**: Reusable financial report containing `entityId`, `entityName`, `paymentCount`, `totalAmount`, and `List<MonthlyPaymentDto>` for due or paid fees.
+- **`MonthlyFeeBreakdownDto`**: Itemized breakdown of an apartment's calculated monthly fee (`areaFee`, `residentsFee`, `petsFee`, and `totalAmount`).
 - **`PaidFeeExportDto`**: Flat export record containing `companyName`, `employeeName`, `buildingAddress`, `apartmentNumber`, `amountPaid`, and `paymentDate`.
 
 ---
@@ -224,12 +228,12 @@ All service implementations receive their DAO dependencies and `SessionFactory` 
 
 | Service | Implementation | Responsibilities |
 |---|---|---|
-| `CompanyService` | `CompanyServiceImpl` | Full CRUD + individual field updates (`name`, `address`, `phone`, `email`), delete protection when employees/buildings exist, sorting companies by collected revenue (`getCompaniesSortedByRevenue`), and filtering by minimum revenue (`getCompaniesByMinRevenue`). |
-| `EmployeeService` | `EmployeeServiceImpl` | CRUD, company assignment, listing company employees, sorting by name (`getEmployeesByCompanySortedByName`) and by serviced building count (`getEmployeesByCompanySortedByBuildingCount`), and automatic redistribution of serviced buildings when an employee is deactivated or deleted. |
-| `BuildingService` | `BuildingServiceImpl` | CRUD, automatic assignment to the active company employee with the fewest buildings on creation or company transfer, manual employee assignment (`assignEmployeeToBuilding`), delete protection when apartments exist, and queries by company or employee. |
-| `ApartmentService` | `ApartmentServiceImpl` | CRUD, floor validation against the building's floor count, building reassignment (`assignApartmentToBuilding`), delete protection when residents or payments exist, and listing apartments by building. |
-| `ResidentService` | `ResidentServiceImpl` | CRUD, apartment reassignment (`assignResidentToApartment`), listing residents by apartment or building, and sorting building residents by name (`getResidentsByBuildingSortedByName`) and by age (`getResidentsByBuildingSortedByAge`). |
-| `MonthlyPaymentService` | `MonthlyPaymentServiceImpl` | Fee preview and breakdown (`calculateMonthlyFee`, `calculateMonthlyFeeBreakdown`), creating auto-calculated unpaid monthly fees, bulk monthly fee generation for an entire building (`generateMonthlyFeesForBuilding`), updating/deleting unpaid fees, payment registration (`registerPayment`) with CSV export, and listing by apartment, building, paid, or unpaid status. |
+| `CompanyService` | `CompanyServiceImpl` | Full CRUD, delete protection when employees/buildings exist, sorting companies by collected revenue (`getCompaniesSortedByRevenue`), and filtering by minimum revenue (`getCompaniesByMinRevenue`). |
+| `EmployeeService` | `EmployeeServiceImpl` | CRUD, sorting company employees by name (`getEmployeesByCompanySortedByName`) and by serviced building count (`getEmployeesByCompanySortedByBuildingCount`), and automatic redistribution of serviced buildings when an employee is deactivated or deleted. |
+| `BuildingService` | `BuildingServiceImpl` | CRUD, automatic assignment to the active company employee with the fewest buildings on creation or company transfer (`assignBuildingToCompany`), manual employee assignment (`assignEmployeeToBuilding`), floor reduction guard, delete protection when apartments exist, and listing buildings by employee. |
+| `ApartmentService` | `ApartmentServiceImpl` | CRUD, floor validation against the building's floor count, unique apartment-number validation within a building, and delete protection when residents or payments exist. |
+| `ResidentService` | `ResidentServiceImpl` | CRUD, apartment reassignment (`assignResidentToApartment`), listing residents by apartment, and sorting building residents by name (`getResidentsByBuildingSortedByName`) and by age (`getResidentsByBuildingSortedByAge`). |
+| `MonthlyPaymentService` | `MonthlyPaymentServiceImpl` | Fee preview and itemized breakdown (`calculateMonthlyFee`, `calculateMonthlyFeeBreakdown`), creating auto-calculated unpaid monthly fees, bulk monthly fee generation for an entire building (`generateMonthlyFeesForBuilding`), updating/deleting unpaid fees, payment registration (`registerPayment`) with CSV export, and listing all, paid, or unpaid fees. |
 | `ReportService` | `ReportServiceImpl` | Consolidated read-only summary + detailed reports (Requirements 9a–9e): serviced buildings per employee in a company, apartments in a building, residents in a building, and due/paid payment summaries for individual or all companies, buildings, and employees. |
 
 ---
@@ -315,3 +319,26 @@ hibernate.hbm2ddl.auto=update
 ```
 
 > **Entry Point:** `org.informatics.Main` wires all DAOs, Services, `SampleDataSeeder`, and `ConsoleApplication` to launch the interactive console menu (including Option `8` to load sample presentation data).
+
+---
+
+## Future Roadmap & Potential Enhancements
+
+Because the business logic is decoupled from the console layer via DTOs and service interfaces, the project can be extended cleanly without rewriting the persistence core:
+
+### 1. Visual Desktop or Web Interface
+- **Interactive Dashboard (JavaFX or Web UI):** Replace or complement the console menus with a visual workspace featuring company overview cards, an interactive floor-by-floor apartment grid for each building, and color-coded `PAID` / `UNPAID` status indicators.
+- **Resident Self-Service View & PDF Receipts:** Generate printable PDF payment receipts alongside the CSV accounting export and allow apartment owners to check their current balance and fee breakdown.
+
+### 2. Richer Domain & Billing Capabilities
+- **Automated Monthly Billing Cycle:** Add a scheduled billing job that automatically generates monthly fees across all active buildings on the 1st of each month.
+- **Overdue Tracking & Shared Repair Funds:** Flag overdue unpaid fees past a configurable grace period, support partial payments or reserve-fund contributions (e.g., roof repairs or elevator modernization split by apartment area share), and track historical rate changes per building.
+- **Role-Based Access Control:** Introduce login roles distinguishing company managers (revenue reports, staffing) from field employees (fee collection for assigned buildings).
+
+### 3. Persistence & Query Optimization
+- **Database-Side Filtering & Aggregations:** Move large-table sorting, filtering, and revenue/due `SUM` aggregations from in-memory Java streams into **JPA Criteria API** and **JPQL DTO projection** queries inside the DAOs.
+- **Schema Hardening:** Add a database-level composite `@UniqueConstraint` on `(apartment_id, charge_month)` in `monthly_payment` and versioned schema migrations (e.g., Flyway) in place of `hibernate.hbm2ddl.auto=update`.
+
+### 4. Expanded Test Coverage
+- **Real-Database Integration Suite:** Add integration tests running against an ephemeral MySQL instance (via Testcontainers) or in-memory relational database to exercise full Hibernate SQL generation, foreign-key constraints, and transaction rollbacks end-to-end.
+- **Concurrency & CLI Flow Tests:** Add multi-threaded tests around simultaneous payment registration / CSV file appends and scripted `Scanner` tests covering complete user journeys through `ConsoleApplication`.
